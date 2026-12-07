@@ -194,7 +194,8 @@ export function isGrouped(id) { return groupSessions(id).length > 1; }
 // group ranks where its first member in `list` ranked (so a pre-sorted list yields groups sorted
 // by their most pressing member). The mother always heads her group, even when she's not in
 // `list` herself (filtered out, archived…) while a child is. `depth` maps each child to its nesting
-// level, counting only the ancestors present in `list`. → [{ key, mother, children, all, depth }]
+// level, counting only the ancestors present in `list`, and `parent` maps it to its nearest such
+// ancestor (the mother when none). → [{ key, mother, children, all, depth, parent }]
 export function groupUnits(list) {
   const byId = new Map(data.sessions.map((x) => [x.id, x]));
   const buckets = new Map();
@@ -207,12 +208,20 @@ export function groupUnits(list) {
     const mother = byId.get(m) || members[0];
     const inList = new Set(members.map((x) => x.id));
     const children = groupMemberIds(m).filter((k) => k !== mother.id && inList.has(k)).map((k) => byId.get(k));
-    const depth = new Map(children.map((c) => {
+    const depth = new Map();
+    const parent = new Map();
+    for (const c of children) {
       let d = 1;
-      for (let p = ui.meta[c.id].groupParent; p && p !== mother.id; p = ui.meta[p]?.groupParent) if (inList.has(p)) d++;
-      return [c.id, d];
-    }));
-    return { key: m, mother, children, all: [mother, ...children], depth };
+      let near = null;
+      for (let p = ui.meta[c.id].groupParent; p && p !== mother.id; p = ui.meta[p]?.groupParent) {
+        if (!inList.has(p)) continue;
+        d++;
+        near ??= p;
+      }
+      depth.set(c.id, d);
+      parent.set(c.id, near ?? mother.id);
+    }
+    return { key: m, mother, children, all: [mother, ...children], depth, parent };
   });
 }
 // True when every known member of `id`'s group is (effectively) archived.

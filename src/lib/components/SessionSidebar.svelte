@@ -147,6 +147,17 @@
   const unitDot = (u) => u.all.map(dotClass).sort((a, b) => DOT_RANK.indexOf(a) - DOT_RANK.indexOf(b))[0];
   const groupCollapsed = (u) => !!ui.collapsed['g:' + u.key];
   function toggleUnit(u) { ui.collapsed = { ...ui.collapsed, ['g:' + u.key]: !ui.collapsed['g:' + u.key] }; }
+  // A nested member heading other members folds like a group head, under the same 'g:' key space.
+  const ancestors = (u, id) => {
+    const out = [];
+    for (let p = u.parent.get(id); p !== u.mother.id; p = u.parent.get(p)) out.push(p);
+    return out;
+  };
+  const foldedAbove = (u, id) => ancestors(u, id).some((p) => ui.collapsed['g:' + p]);
+  function subtree(u, c) {
+    const below = u.children.filter((x) => ancestors(u, x.id).includes(c.id));
+    return below.length ? { key: c.id, all: [c, ...below] } : null;
+  }
 
   // Fenêtrage de la liste. Sans ça, la sidebar montait UNE LIGNE PAR SESSION — 157 sur cette
   // instance, chacune avec ses trois boutons d'action au survol et sa rangée de tags.
@@ -666,28 +677,34 @@
   {@const collapsedU = groupCollapsed(u)}
   {@render row(u.mother, u.children.length ? u : null, collapsedU)}
   {#if u.children.length && !collapsedU}
-    {#each u.children as c (c.id)}{@render row(c, null, false, u.depth.get(c.id))}{/each}
+    {#each u.children as c (c.id)}
+      {#if !foldedAbove(u, c.id)}
+        {@const sub = subtree(u, c)}
+        {@render row(c, null, sub && groupCollapsed(sub), u.depth.get(c.id), sub)}
+      {/if}
+    {/each}
   {/if}
 {/snippet}
 
-<!-- One session row. `unit` is set on the head of a multi-session group (chevron + member count,
-     group name, summarized dot when collapsed); `depth` indents a group member. Every row is
-     draggable, and a drop target: dropping a session on it nests it under that row. -->
-{#snippet row(s, unit, collapsedU, depth = 0)}
+<!-- One session row. `unit` is set on the head of a multi-session group (group name, member
+     count); `fold` on any row heading members (chevron, summarized dot when collapsed); `depth`
+     indents a group member. Every row is draggable, and a drop target: dropping a session on it
+     nests it under that row. -->
+{#snippet row(s, unit, collapsedU, depth = 0, fold = unit)}
   {@const left = cacheLeft(s)}
   {@const wake = isSnoozed(s) ? snoozeUntil(s.id) : 0}
   {@const sch = nextSchedule(s)}
-  <div class="ssb-row" class:cur={s.id === currentId} class:dim={wake || (unit ? !unitHas(unit, isActive) : !isActive(s))}
+  <div class="ssb-row" class:cur={s.id === currentId} class:dim={wake || (fold ? !unitHas(fold, isActive) : !isActive(s))}
        class:child={depth > 0} class:ghead={!!unit} style:--depth={depth || null}
        role="button" tabindex="0" data-session={s.id} onclick={() => open(s)}
        use:dragSession={s.id} use:dropSession={s.id}
        onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(s); } }}>
     <div class="ssb-line">
-      {#if unit}
+      {#if fold}
         <button class="ssb-gchev" class:open={!collapsedU} aria-label={collapsedU ? 'Expand group' : 'Collapse group'}
-                onclick={(e) => { e.stopPropagation(); toggleUnit(unit); }}><Icon name="chevron-right" size={11} /></button>
+                onclick={(e) => { e.stopPropagation(); toggleUnit(fold); }}><Icon name="chevron-right" size={11} /></button>
       {/if}
-      <span class="state-dot ssb-dot d-{unit && collapsedU ? unitDot(unit) : dotClass(s)}"></span>
+      <span class="state-dot ssb-dot d-{fold && collapsedU ? unitDot(fold) : dotClass(s)}"></span>
       {#if isPinned(s.id)}<span class="ssb-pin-mark" title="Pinned"><Icon name="pin" size={11} /></span>{/if}
       <!-- Marqueur incognito : utile hors du mode (quelles sessions seront visibles) ; dans le
            mode, toutes les sessions listées le sont, l'afficher partout serait du bruit. -->

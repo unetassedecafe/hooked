@@ -1856,12 +1856,6 @@ pub fn composer_changed(&mut self) {
         self.popup = None;
         // An account added or signed in elsewhere shows up in the picker.
         self.refresh_profiles();
-        let profile = self.new_profile_now();
-        self.ensure_profile_models(profile.as_deref());
-        self.fill_server_model();
-        if self.new_fallback() {
-            self.new_model = Some("opus".into());
-        }
         let fallback = self
             .setting("quickLaunchProject")
             .as_str()
@@ -1872,6 +1866,14 @@ pub fn composer_changed(&mut self) {
             .or_else(|| self.detail.as_ref().and_then(|d| d.session.project.clone()))
         {
             self.new_project = TextEdit::new(p);
+        }
+        // The account follows the project (Settings `dirProfiles`) until picked on this screen.
+        self.new_profile = None;
+        let profile = self.new_profile_now();
+        self.ensure_profile_models(profile.as_deref());
+        self.fill_server_model();
+        if self.new_fallback() {
+            self.new_model = Some("opus".into());
         }
         self.new_custom = false;
         self.new_search = TextEdit::new("");

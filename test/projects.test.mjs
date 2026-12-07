@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { knownProjects } from '../src/lib/projects.js';
+import { knownProjects, profileForDir } from '../src/lib/projects.js';
 
 describe('knownProjects', () => {
   it('folds linked worktrees into their main checkout', () => {
@@ -21,5 +21,20 @@ describe('knownProjects', () => {
       { project: '/b', projectName: 'b', lastActivity: '2026-01-01' },
     ], ['/b', '/c']);
     expect(out.map(([cwd]) => cwd)).toEqual(['/b', '/c', '/a']);
+  });
+});
+
+describe('profileForDir', () => {
+  const map = { '/r/lucca': 'lucca', '/r/lucca/oss': 'perso', '/r/x/': 'x' };
+  it('takes the deepest configured ancestor of the directory', () => {
+    expect(profileForDir(map, '/r/lucca')).toBe('lucca');
+    expect(profileForDir(map, '/r/lucca/api/src')).toBe('lucca');
+    expect(profileForDir(map, '/r/lucca/oss/hooked')).toBe('perso');
+    expect(profileForDir(map, '/r/x/y')).toBe('x');
+  });
+  it('matches whole path segments only', () => {
+    expect(profileForDir(map, '/r/lucca-old')).toBe('');
+    expect(profileForDir(map, '')).toBe('');
+    expect(profileForDir(undefined, '/r/lucca')).toBe('');
   });
 });

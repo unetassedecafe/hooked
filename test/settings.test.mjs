@@ -76,6 +76,15 @@ describe('remoteControlProjects', () => {
   });
 });
 
+describe('dirProfiles', () => {
+  it('keeps absolute directories mapped to a profile id', () => {
+    expect(readSettings().dirProfiles).toEqual({});
+    const s = writeSettings({ dirProfiles: { '/r/lucca': 'lucca', 'rel': 'perso', '/r/bad': 'Bad Id', '/r/n': 42 } });
+    expect(s.dirProfiles).toEqual({ '/r/lucca': 'lucca' });
+    expect(writeSettings({ dirProfiles: ['/r'] }).dirProfiles).toEqual({});
+  });
+});
+
 describe('favoriteProjects', () => {
   it('defaults to an empty list', () => {
     expect(readSettings().favoriteProjects).toEqual([]);

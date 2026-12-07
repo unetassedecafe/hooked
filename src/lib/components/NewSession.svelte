@@ -2,13 +2,13 @@
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { data, ui, settings, updateSettings, groupName, account, openModal } from '#lib/state.svelte.js';
+  import { data, ui, settings, updateSettings, groupName, account, openModal, setFolderCwd } from '#lib/state.svelte.js';
   import { getDefaults, getUsage, getWorktreeBases, getProviderOptions, getProfiles } from '#lib/api.js';
   import Composer from './Composer.svelte';
   import ModelEffort from './ModelEffort.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { defaultModelForQuota, isFableModel, isQuotaExhausted, filterModelOpts } from '#lib/models.js';
-  import { knownProjects } from '#lib/projects.js';
+  import { knownProjects, profileForDir } from '#lib/projects.js';
   import { modeMeta, shortModel, isActiveSession } from '#lib/format.js';
   import { multiProvider, effectiveProvider, enabledProviderIds, providerInfo, hiddenModelsFor, can } from '#lib/providers.js';
   import { isCompatible } from '#lib/profiles.js';
@@ -97,16 +97,23 @@
   // shows when there is a choice, i.e. beyond the implicit default profile.
   let profileId = $state('');
   onMount(async () => { try { profiles = (await getProfiles()).profiles || []; } catch (_) {} });
-  // The account chosen as the default (account menu → "Use for new sessions") starts selected, until
-  // the user picks one themselves. It has to still exist and have an account of its own: a removed
-  // one falls back to the main account. Reactive because the settings can arrive after this page
-  // mounts, on a direct load.
+  // The account set for the project's directory, else the one chosen as the default (account menu →
+  // "Use for new sessions"), starts selected until the user picks one themselves. It has to still
+  // exist and have an account of its own: a removed one falls back to the main account. Reactive
+  // because the settings can arrive after this page mounts, on a direct load, and the project can
+  // change.
   let profileTouched = false;
   $effect(() => {
-    const d = settings.defaultProfile, list = profiles; // tracked before the guard (Svelte 5 trap)
+    const d = profileForDir(settings.dirProfiles, cwd) || settings.defaultProfile, list = profiles; // tracked before the guard (Svelte 5 trap)
     if (profileTouched || !list.length) return;
     untrack(() => { profileId = d && list.some((p) => p.id === d && p.hasAccount) ? d : ''; });
   });
+  // settings.dirProfiles stores the main account as 'default', the picker as ''.
+  const isDirProfile = $derived(!!cwd && settings.dirProfiles?.[cwd] === (profileId || 'default'));
+  function toggleDirProfile() {
+    const { [cwd]: _, ...rest } = settings.dirProfiles || {};
+    updateSettings({ dirProfiles: isDirProfile ? rest : { ...rest, [cwd]: profileId || 'default' } });
+  }
   const profile = $derived(hasProfiles ? profiles.find((p) => p.id === profileId) || null : null);
   const compatible = $derived(isCompatible(profile));
   function pickProfile(id) {
@@ -181,15 +188,16 @@
     const q = search.toLowerCase().trim();
     return projs.filter(([c, name]) => !q || (name + ' ' + c).toLowerCase().includes(q));
   });
-  // Default selection: the `?project=` preset, else the first project, else the default folder.
+  // Default selection: the `?project=` preset, else the sidebar folder's project, else the first
+  // project, else the default folder.
   // The session list can arrive after the page opens (a direct load on /new): until the user picks
   // a project, the default follows it, so it does not stay stuck on the default folder.
   let projectTouched = false;
   $effect(() => {
     const first = projs.length ? projs[0][0] : null; // tracked before the guard (Svelte 5 trap)
-    if (selected === '__default' && first && !projectTouched && !page.url.searchParams.get('project')) { selected = first; return; }
+    const preset = presetProject;
+    if (selected === '__default' && first && !projectTouched && !preset) { selected = first; return; }
     if (selected !== null) return;
-    const preset = page.url.searchParams.get('project');
     if (preset && !projs.some(([c]) => c === preset)) { customCwd = preset; selected = '__custom'; }
     else if (preset) selected = preset;
     else selected = projs.length ? projs[0][0] : '__default';
@@ -280,6 +288,7 @@
   const groupWith = $derived(page.url.searchParams.get('group') || null);
   // `?folder=<id>` (a sidebar folder's « + »).
   const folder = $derived(ui.folders.find((f) => f.id === page.url.searchParams.get('folder')) || null);
+  const presetProject = $derived(page.url.searchParams.get('project') || folder?.cwd || '');
   // `/new?prompt=…` fills the composer once (incident.io's "Investigate in a session"…); the
   // project and the provider are still picked here before sending.
   let prefilled = false;
@@ -407,6 +416,11 @@
             </select>
           </label>
         {/if}
+        {#if hasProfiles && profiles.length > 1 && cwd && !compatible}
+          <label class="ns-pop-check" title="New sessions in {cwd} and its subfolders start on this account">
+            <input type="checkbox" checked={isDirProfile} onchange={toggleDirProfile} /> Default account for {projName}
+          </label>
+        {/if}
         <ModelEffort compact {provider} profile={hasProfiles ? profileId : ''} bind:model bind:effort onchange={() => (picked = true)} />
         {#if optsFor !== provider}<div class="ns-pi-loading">loading {pinfo.label} options…</div>{/if}
         {#if optsFor === provider && opts?.error}<div class="ns-wt-err"><Icon name="warning" size={13} /> {opts.error}</div>{/if}
@@ -470,7 +484,13 @@
     <h1 class="ns-title">New session</h1>
 
     {#if folder}
-      <div class="ns-group"><Icon name="folder" size={14} /> Goes into the folder <b>{folder.name}</b></div>
+      <div class="ns-group"><Icon name="folder" size={14} /> Goes into the folder <b>{folder.name}</b>
+        {#if cwd && folder.cwd === cwd}
+          <button class="ns-linkbtn" title="Stop starting this folder's sessions in {projName}" onclick={() => setFolderCwd(folder.id, '')}>· starts in {projName} by default ✕</button>
+        {:else if cwd}
+          <button class="ns-linkbtn" title="Its « + » will preselect {cwd}" onclick={() => setFolderCwd(folder.id, cwd)}>· start its sessions in {projName} by default</button>
+        {/if}
+      </div>
     {/if}
     {#if groupWith}
       <div class="ns-group"><Icon name="sessions" size={14} /> Joins the group <b>{groupName(groupWith)}</b></div>

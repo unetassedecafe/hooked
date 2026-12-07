@@ -2181,6 +2181,7 @@ code.path { color: var(--muted); font-size: var(--t-micro); word-break: break-al
 .ns-pop-model .me-pill select, .ns-pop-model .me-pill input { flex: 1 1 auto; min-width: 0; }
 .ns-pop-field { display: flex; flex-direction: column; gap: var(--space-4); font-size: var(--t-micro); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .ns-pop-field .lf-input { width: 100%; text-transform: none; letter-spacing: normal; font-weight: 500; }
+.ns-pop-check { display: flex; align-items: center; gap: var(--space-6); font-size: var(--t-ui); color: var(--muted); cursor: pointer; }
 .ns-pop-search {
   display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) var(--space-10);
   border-radius: var(--radius-8); background: var(--bg3); color: var(--muted); margin-bottom: var(--space-4);
@@ -2242,6 +2243,8 @@ code.path { color: var(--muted); font-size: var(--t-micro); word-break: break-al
 .ns-watch { margin: var(--space-12) var(--space-6) 0; font-size: var(--t-ui); color: var(--accent-d); font-family: var(--mono); }
 .ns-group { display: flex; align-items: center; justify-content: center; gap: var(--space-6); margin: 0 var(--space-4) var(--space-12); font-size: var(--t-ui); color: var(--muted); }
 .ns-group b { color: var(--text); }
+.ns-linkbtn { border: none; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
+.ns-linkbtn:hover { color: var(--accent); }
 
 /* Sections under the composer */
 .ns-section { margin-top: var(--space-34); }

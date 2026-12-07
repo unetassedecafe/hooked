@@ -22,3 +22,17 @@ export function knownProjects(sessions, favorites = []) {
 }
 
 const basename = (p) => p.split('/').pop() || p;
+
+/*
+ * The account set for a working directory (settings `dirProfiles`: { absolute dir: profile id }).
+ * The deepest configured ancestor of `cwd` wins, so ~/dev/lucca/api inherits ~/dev/lucca's account
+ * unless it has its own. → the profile id, or '' when none applies.
+ */
+export function profileForDir(dirProfiles, cwd) {
+  if (!cwd || !dirProfiles) return '';
+  let best = '';
+  for (const dir of Object.keys(dirProfiles)) {
+    if ((cwd === dir || cwd.startsWith(dir.endsWith('/') ? dir : dir + '/')) && dir.length > best.length) best = dir;
+  }
+  return best ? dirProfiles[best] : '';
+}

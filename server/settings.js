@@ -76,6 +76,9 @@ const DEFAULTS = {
   // la barre du haut montre les jauges hors d'une session. '' = le compte principal. Un id qui n'existe
   // plus est ignoré à la lecture côté interface, pas ici : le fichier de profils peut changer.
   defaultProfile: '',
+  // Account per working directory ({ absolute dir: profile id }, 'default' = the main account): it
+  // wins over defaultProfile for a session launched in that directory or below (cf. profileForDir).
+  dirProfiles: {},
   // Projets épinglés en favori (cwd absolus) : remontés en tête du sélecteur de la Nouvelle session.
   // Liste de chemins absolus, dédupée/bornée. [] = aucun.
   favoriteProjects: [],
@@ -159,6 +162,11 @@ function sanitizeCore(raw) {
   const utilityProvider = typeof o.utilityProvider === 'string' && providers[o.utilityProvider] ? o.utilityProvider : '';
   // defaultProfile : id de profil (même charset que profiles.json) ou '' (le compte principal).
   const defaultProfile = typeof o.defaultProfile === 'string' && /^[a-z0-9][a-z0-9_-]{0,31}$/.test(o.defaultProfile) ? o.defaultProfile : '';
+  const dirProfiles = o.dirProfiles && typeof o.dirProfiles === 'object' && !Array.isArray(o.dirProfiles)
+    ? Object.fromEntries(Object.entries(o.dirProfiles)
+      .filter(([d, p]) => d.startsWith('/') && d.length <= 4096 && typeof p === 'string' && /^[a-z0-9][a-z0-9_-]{0,31}$/.test(p))
+      .slice(0, 64))
+    : {};
   // favoriteProjects : chemins absolus, dédupés, bornés. L'existence du dossier n'est PAS vérifiée ici.
   const favProjects = Array.isArray(o.favoriteProjects)
     ? [...new Set(o.favoriteProjects.filter((p) => typeof p === 'string' && p.startsWith('/')).map((p) => p.slice(0, 4096)))].slice(0, 64)
@@ -218,6 +226,7 @@ function sanitizeCore(raw) {
     utilityProvider,
     providers,
     defaultProfile,
+    dirProfiles,
     favoriteProjects: favProjects,
     autoCompact,
     sidebarCache,

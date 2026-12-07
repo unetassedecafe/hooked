@@ -266,6 +266,7 @@ function applyFolderOp(op, extra) {
 }
 export const createFolder = (name) => applyFolderOp('create', { name }).then((list) => list?.at(-1)?.id ?? null);
 export const renameFolder = (id, name) => applyFolderOp('rename', { id, name });
+export const setFolderCwd = (id, cwd) => applyFolderOp('cwd', { id, cwd });
 export const deleteFolder = (id) => applyFolderOp('delete', { id });
 export async function loadFolders() {
   try { ui.folders = (await getFolders()).folders || []; } catch (_) {}
@@ -702,6 +703,7 @@ export const settings = $state({
   utilityProvider: '', // cf. server/oneShot.js
   providers: { claude: 'auto', pi: 'auto' }, // override détection auto des providers, cf. server/providers.js
   defaultProfile: '', // cf. server/settings.js
+  dirProfiles: {},
   favoriteProjects: [],
   autoCompact: { enabled: false, minContextK: 100 }, // cf. server/settings.js
   sidebarCache: { display: 'badge', windowMin: 15 }, // cf. server/settings.js
